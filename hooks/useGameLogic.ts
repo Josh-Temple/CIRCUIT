@@ -80,7 +80,7 @@ export const useGameLogic = ({ config, onComplete, onEmptyExit }: UseGameLogicPr
     );
     if (!savedSession) return;
     onComplete({ session: savedSession, results: finalResults });
-  }, [config.mode, config.problemCount, onComplete, onEmptyExit]);
+  }, [config, onComplete, onEmptyExit]);
 
   // Public exposed finish function (for manual exit button)
   const finishSessionEarly = useCallback(() => {

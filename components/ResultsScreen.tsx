@@ -11,6 +11,30 @@ interface ResultsScreenProps {
   onReviewMissed: (ids: string[]) => void;
 }
 
+export const getSessionResultLabel = (session: SessionRecord, resultCount: number): string => {
+  if (session.sessionType === 'endurance') return `Endurance Run: ${resultCount} Sectors`;
+  const name = session.sessionType === 'sprint' ? 'Sprint' : 'Standard';
+  return `${name} Lap ${session.completed ? 'Completed' : 'Ended Early'}`;
+};
+
+export const getPersonalBestLabel = (
+  session: SessionRecord,
+  recordInfo: RecordComparison | null
+): string | null => {
+  if (recordInfo === null) return null;
+  if (!session.completed) return 'Incomplete Run';
+  if (session.personalBestEligible === false || !recordInfo.eligible) return 'Practice Run';
+  if (!recordInfo.hasPreviousRecord) return 'No previous PB';
+  if (recordInfo.isNewRecord) return 'New PB!';
+  if (session.sessionType === 'endurance' && recordInfo.previousBestAvgPace !== undefined) {
+    return `PB: ${(recordInfo.previousBestAvgPace / 1000).toFixed(1)}s`;
+  }
+  if (recordInfo.previousBestTimeMs !== undefined) {
+    return `PB: ${(recordInfo.previousBestTimeMs / 1000).toFixed(2)}s`;
+  }
+  return 'Previous PB recorded';
+};
+
 export const ResultsScreen: React.FC<ResultsScreenProps> = ({ results, session, onRestart, onHome, onReviewMissed }) => {
   const [recordInfo, setRecordInfo] = useState<RecordComparison | null>(null);
 
@@ -35,7 +59,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({ results, session, 
 
   useEffect(() => {
     if (results.length === 0) {
-      setRecordInfo({ isNewRecord: false });
+      setRecordInfo({ isNewRecord: false, eligible: false, hasPreviousRecord: false });
       return;
     }
     checkPersonalBest(session).then(setRecordInfo);
@@ -57,7 +81,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({ results, session, 
         <div className="p-6 text-center relative">
           <div className="inline-flex items-center justify-center p-4 bg-sage/20 text-slate-900 rounded-full mb-4 relative">
              <span className="material-symbols-outlined text-4xl">flag</span>
-             {recordInfo?.isNewRecord && (
+             {recordInfo?.eligible && recordInfo.hasPreviousRecord && recordInfo.isNewRecord && session.completed && (
                  <div className="absolute -top-2 -right-8 bg-yellow-400 text-yellow-900 text-[10px] font-black uppercase py-1 px-2 rounded-lg transform rotate-12 shadow-sm border border-yellow-500/20 animate-pulse font-sans">
                      New Record
                  </div>
@@ -67,10 +91,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({ results, session, 
             {accuracy >= 90 ? 'Podium Finish!' : accuracy >= 80 ? 'Solid Race!' : 'Race Complete'}
           </h1>
           <p className="text-gray-500 dark:text-gray-400 mt-1 font-medium">
-              {sessionType === 'endurance' 
-                ? `Endurance Run: ${results.length} Sectors` 
-                : `${sessionType === 'sprint' ? 'Sprint' : 'Standard'} Lap Completed`
-              }
+              {getSessionResultLabel(session, results.length)}
           </p>
         </div>
 
@@ -95,10 +116,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({ results, session, 
             <div className="flex items-center gap-1 opacity-60">
               <span className="material-symbols-outlined text-terracotta text-sm">timer</span>
                <p className="text-terracotta text-xs font-bold leading-normal">
-                   {sessionType === 'endurance' 
-                     ? (recordInfo?.previousBestAvgPace ? `PB: ${(recordInfo.previousBestAvgPace/1000).toFixed(1)}s` : 'New PB!')
-                     : (recordInfo?.previousBestTimeMs ? `PB: ${(recordInfo.previousBestTimeMs/1000).toFixed(2)}s` : 'New PB!')
-                   }
+                   {getPersonalBestLabel(session, recordInfo)}
                </p>
             </div>
           </div>

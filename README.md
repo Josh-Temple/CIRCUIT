@@ -18,7 +18,15 @@ View your app in AI Studio: https://ai.studio/apps/drive/1_oNg3uQmr9Pq_XzfOHf6Kd
 2. Run the app:
    `npm run dev`
 
-Quality checks are available with `npm run typecheck` and `npm run test`.
+3. Verify application and test TypeScript:
+   `npm run typecheck`
+4. Run the automated tests:
+   `npm run test`
+5. Create a production build:
+   `npm run build`
+
+Pull requests and pushes to `main` run the same install, type-check, test, and
+build sequence in GitHub Actions using Node.js 22.
 
 ## PWA support
 

@@ -1,30 +1,16 @@
 # Handoff Notes
 
 ## Session Summary
-- Verified that the app was not fully shipping as a PWA in production even though a manifest and service worker source file existed in the repo root.
-- Implemented production-ready PWA asset delivery through Vite's `public/` directory.
-- Updated `README.md` with local PWA verification steps.
+- Session completion now carries the saved Dexie record (including its generated ID) to the results screen.
+- Session type and completion metadata are derived from the starting configuration, including early exits and endurance sessions.
+- Personal-best checks exclude the current ID and incomplete fixed-length runs.
+- Empty sessions return home without being saved or rendered as results.
 
-## What changed
-- `public/manifest.webmanifest`
-  - Added install metadata, standalone display mode, theme/background colors, and icon definitions.
-- `public/sw.js`
-  - Added service worker caching for the app shell plus same-origin GET requests.
-- `public/icons/app-icon.svg`
-  - Added a source-controlled vector app icon so the PR does not include binary image assets.
-- `index.html`
-  - Updated manifest/icon references and added mobile web app meta tags.
-- `index.tsx`
-  - Kept service worker registration and added an update check on load.
-- Removed obsolete root-level PWA files that were not emitted by the Vite build output.
-- `README.md`
-  - Added a PWA support section and verification steps.
+## Database migration
+- Dexie schema version 3 adds `completed` and `targetLength` data without changing indexes.
+- Existing Sprint and Standard records are complete only when they reached their respective target; existing Endurance records are treated as complete with no target length.
 
-## Validation
-- Run `npm install`
-- Run `npm run build`
-- Optionally run `npm run preview` and inspect the browser Application panel to confirm manifest/service worker registration.
-
-## Next session suggestions
-- Consider adding a dedicated offline fallback page for navigation requests.
-- Consider adding screenshots or release notes for the install flow if product documentation is needed.
+## Validation and follow-up
+- Run `npm ci`, `npm run typecheck`, `npm run test`, and `npm run build`.
+- Vitest coverage lives in `services/dbService.test.ts` and includes PB ranking and session-finalization edge cases.
+- ESLint was intentionally not introduced because establishing a new lint ruleset would broaden this bug-fix-only change; type checking and tests provide the requested minimum checks.

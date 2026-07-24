@@ -13,11 +13,12 @@ View your app in AI Studio: https://ai.studio/apps/drive/1_oNg3uQmr9Pq_XzfOHf6Kd
 **Prerequisites:**  Node.js
 
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
+1. Install reproducible dependencies:
+   `npm ci`
+2. Run the app:
    `npm run dev`
+
+Quality checks are available with `npm run typecheck` and `npm run test`.
 
 ## PWA support
 
@@ -42,7 +43,6 @@ This app can be deployed to Vercel without any UI/design changes.
 
 1. Import this repository into Vercel.
 2. Keep the default project settings (Vite framework preset).
-3. Add environment variable `GEMINI_API_KEY` in Vercel Project Settings → Environment Variables.
-4. Deploy.
+3. Deploy. No API key is required by the current client-only application.
 
 Vercel will run `npm install` and `npm run build`, and serve the generated `dist` output.

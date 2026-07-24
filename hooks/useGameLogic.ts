@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Problem, ProblemResult, SessionConfig, SessionRecord, SessionType } from '../types';
+import { CompletedSession, Problem, ProblemResult, SessionConfig } from '../types';
 import { getSessionProblems, generateProblem } from '../utils/math';
-import { updateProblemStats, saveSession } from '../services/dbService';
+import { updateProblemStats, saveSessionResults } from '../services/dbService';
 
 interface UseGameLogicProps {
   config: SessionConfig;
-  onComplete: (results: ProblemResult[]) => void;
+  onComplete: (completed: CompletedSession) => void;
+  onEmptyExit: () => void;
 }
 
 // Helper for Haptics
@@ -15,7 +16,7 @@ const vibrate = (pattern: number | number[]) => {
   }
 };
 
-export const useGameLogic = ({ config, onComplete }: UseGameLogicProps) => {
+export const useGameLogic = ({ config, onComplete, onEmptyExit }: UseGameLogicProps) => {
   const [problems, setProblems] = useState<Problem[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -67,31 +68,19 @@ export const useGameLogic = ({ config, onComplete }: UseGameLogicProps) => {
 
   const finishSession = useCallback(async (finalResults: ProblemResult[]) => {
     if (finalResults.length === 0) {
-        onComplete([]);
+        onEmptyExit();
         return;
     }
 
-    const totalTime = finalResults.reduce((acc, r) => acc + r.timeTakenMs, 0);
-    const correctCount = finalResults.filter(r => r.isCorrect).length;
-    
-    // Determine Session Type
-    let sessionType: SessionType = 'endurance';
-    if (config.problemCount === 5) sessionType = 'sprint';
-    else if (config.problemCount === 10) sessionType = 'standard';
-    
-    const sessionRec: SessionRecord = {
-        startedAt: sessionStartTimeRef.current,
-        endedAt: Date.now(),
-        length: finalResults.length,
-        mode: config.mode,
-        sessionType: sessionType,
-        correctCount,
-        avgTimeMs: totalTime / finalResults.length
-    };
-    
-    await saveSession(sessionRec);
-    onComplete(finalResults);
-  }, [config.mode, config.problemCount, onComplete]);
+    const savedSession = await saveSessionResults(
+      config,
+      finalResults,
+      sessionStartTimeRef.current,
+      Date.now()
+    );
+    if (!savedSession) return;
+    onComplete({ session: savedSession, results: finalResults });
+  }, [config.mode, config.problemCount, onComplete, onEmptyExit]);
 
   // Public exposed finish function (for manual exit button)
   const finishSessionEarly = useCallback(() => {

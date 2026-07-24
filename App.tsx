@@ -4,20 +4,20 @@ import { PracticeScreen } from './components/PracticeScreen';
 import { ResultsScreen } from './components/ResultsScreen';
 import { LogScreen } from './components/LogScreen';
 import { StatsScreen } from './components/StatsScreen';
-import { AppScreen, SessionConfig, ProblemResult } from './types';
+import { AppScreen, CompletedSession, SessionConfig } from './types';
 
 const App: React.FC = () => {
   const [currentScreen, setCurrentScreen] = useState<AppScreen>(AppScreen.HOME);
   const [sessionConfig, setSessionConfig] = useState<SessionConfig>({ problemCount: 10, mode: 'practice' });
-  const [sessionResults, setSessionResults] = useState<ProblemResult[]>([]);
+  const [completedSession, setCompletedSession] = useState<CompletedSession | null>(null);
 
   const handleStartSession = (config: SessionConfig) => {
     setSessionConfig(config);
     setCurrentScreen(AppScreen.PRACTICE);
   };
 
-  const handleSessionComplete = (results: ProblemResult[]) => {
-    setSessionResults(results);
+  const handleSessionComplete = (completed: CompletedSession) => {
+    setCompletedSession(completed);
     setCurrentScreen(AppScreen.RESULTS);
   };
 
@@ -62,9 +62,10 @@ const App: React.FC = () => {
             onExit={handleExitSession}
         />
       )}
-      {currentScreen === AppScreen.RESULTS && (
+      {currentScreen === AppScreen.RESULTS && completedSession && (
         <ResultsScreen 
-            results={sessionResults} 
+            results={completedSession.results}
+            session={completedSession.session}
             onRestart={handleRestart}
             onHome={handleExitSession}
             onReviewMissed={handleReviewMissed}

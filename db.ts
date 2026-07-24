@@ -26,4 +26,23 @@ dbInstance.version(2).stores({
     // Existing sessions will have undefined sessionType, which we handle in UI/Logic.
 });
 
+// Version 3: Persist completion metadata used by personal-best eligibility.
+dbInstance.version(3).stores({
+  problems: 'key, stats.seen, stats.wrong, updatedAt',
+  sessions: '++id, startedAt, mode, sessionType'
+}).upgrade(async tx => {
+  await tx.table<SessionRecord>('sessions').toCollection().modify(session => {
+    if (!session.sessionType) {
+      session.sessionType = session.length === 5
+        ? 'sprint'
+        : session.length === 10 ? 'standard' : 'endurance';
+    }
+    const targetLength = session.sessionType === 'sprint'
+      ? 5
+      : session.sessionType === 'standard' ? 10 : null;
+    session.targetLength = targetLength;
+    session.completed = targetLength === null || session.length >= targetLength;
+  });
+});
+
 export const db = dbInstance;

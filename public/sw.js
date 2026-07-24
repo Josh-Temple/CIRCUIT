@@ -44,7 +44,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put('/', copy));
           return response;
         })
-        .catch(() => caches.match('/') || Response.error())
+        .catch(() => caches.match('/').then((response) => response ?? Response.error()))
     );
     return;
   }

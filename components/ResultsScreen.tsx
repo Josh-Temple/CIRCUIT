@@ -1,22 +1,23 @@
 import React, { useEffect, useState } from 'react';
-import { ProblemResult, SessionRecord, SessionType } from '../types';
+import { ProblemResult, SessionRecord } from '../types';
 import { Area, AreaChart, ResponsiveContainer, YAxis } from 'recharts';
 import { checkPersonalBest, RecordComparison } from '../services/dbService';
 
 interface ResultsScreenProps {
   results: ProblemResult[];
+  session: SessionRecord;
   onRestart: () => void;
   onHome: () => void;
   onReviewMissed: (ids: string[]) => void;
 }
 
-export const ResultsScreen: React.FC<ResultsScreenProps> = ({ results, onRestart, onHome, onReviewMissed }) => {
+export const ResultsScreen: React.FC<ResultsScreenProps> = ({ results, session, onRestart, onHome, onReviewMissed }) => {
   const [recordInfo, setRecordInfo] = useState<RecordComparison | null>(null);
 
   const correctCount = results.filter((r) => r.isCorrect).length;
-  const accuracy = Math.round((correctCount / results.length) * 100);
+  const accuracy = results.length > 0 ? Math.round((correctCount / results.length) * 100) : 0;
   const totalTime = results.reduce((acc, curr) => acc + curr.timeTakenMs, 0);
-  const avgTimeSeconds = (totalTime / results.length / 1000).toFixed(1);
+  const avgTimeSeconds = (results.length > 0 ? totalTime / results.length / 1000 : 0).toFixed(1);
   const totalTimeSeconds = (totalTime / 1000).toFixed(2);
 
   // Prepare chart data: Smoothed time per problem
@@ -30,25 +31,15 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({ results, onRestart
   const missedIds = results.filter(r => !r.isCorrect).map(r => r.id);
 
   // Determine type for record checking
-  let sessionType: SessionType = 'endurance';
-  if (results.length === 5) sessionType = 'sprint';
-  else if (results.length === 10) sessionType = 'standard';
-  // Note: This logic assumes user completed the target length. If they bailed early on Standard (e.g. at 5), it might register as Sprint here purely by length, which is an acceptable edge case fallback or we could pass config in props. For now, inferring from length is robust enough for visual display.
+  const sessionType = session.sessionType;
 
   useEffect(() => {
-    // Construct a temporary session object to compare
-    const tempSession: SessionRecord = {
-        startedAt: 0,
-        endedAt: 0,
-        length: results.length,
-        mode: 'practice', // dummy, checked against all modes
-        sessionType: sessionType,
-        correctCount: correctCount,
-        avgTimeMs: totalTime / results.length
-    };
-
-    checkPersonalBest(tempSession).then(setRecordInfo);
-  }, [results, sessionType, correctCount, totalTime]);
+    if (results.length === 0) {
+      setRecordInfo({ isNewRecord: false });
+      return;
+    }
+    checkPersonalBest(session).then(setRecordInfo);
+  }, [results.length, session]);
 
   return (
     <div className="bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 min-h-[100dvh] flex flex-col font-sans">

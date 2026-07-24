@@ -1,5 +1,41 @@
 import { db } from '../db';
-import { ProblemRecord, SessionRecord, SessionType } from '../types';
+import { ProblemRecord, ProblemResult, SessionConfig, SessionRecord, SessionType } from '../types';
+
+export const createSessionRecord = (
+    config: SessionConfig,
+    results: ProblemResult[],
+    startedAt: number,
+    endedAt: number
+): SessionRecord | null => {
+    if (results.length === 0) return null;
+
+    const sessionType: SessionType = config.problemCount === 5
+        ? 'sprint'
+        : config.problemCount === 10 ? 'standard' : 'endurance';
+    const totalTime = results.reduce((sum, result) => sum + result.timeTakenMs, 0);
+
+    return {
+        startedAt,
+        endedAt,
+        length: results.length,
+        mode: config.mode,
+        sessionType,
+        correctCount: results.filter(result => result.isCorrect).length,
+        avgTimeMs: totalTime / results.length,
+        completed: config.problemCount === 0 || results.length >= config.problemCount,
+        targetLength: config.problemCount === 0 ? null : config.problemCount
+    };
+};
+
+export const saveSessionResults = async (
+    config: SessionConfig,
+    results: ProblemResult[],
+    startedAt: number,
+    endedAt: number
+): Promise<SessionRecord | null> => {
+    const session = createSessionRecord(config, results, startedAt, endedAt);
+    return session ? saveSession(session) : null;
+};
 
 /**
  * Updates the statistical record for a specific problem after an attempt.
@@ -74,9 +110,10 @@ export const updateProblemStats = async (
 /**
  * Saves a completed session to the history.
  */
-export const saveSession = async (session: SessionRecord) => {
+export const saveSession = async (session: SessionRecord): Promise<SessionRecord> => {
     try {
-        await db.sessions.add(session);
+        const id = await db.sessions.add(session);
+        return { ...session, id };
     } catch (e) {
         console.error("Failed to save session", e);
         throw e;
@@ -97,17 +134,16 @@ export interface RecordComparison {
  * Checks if the current session is a new record.
  */
 export const checkPersonalBest = async (current: SessionRecord): Promise<RecordComparison> => {
+    if (current.id === undefined) {
+        throw new Error('Personal-best checks require a saved session ID');
+    }
     // 1. Fetch all previous sessions of this type
     const history = await db.sessions
         .where('sessionType')
         .equals(current.sessionType)
         .toArray();
 
-    // Filter out the current session ID if it was already saved (just in case), 
-    // and filter out invalid runs (e.g. if I bailed early on a Standard run, it shouldn't count as a record attempt unless I finished it?)
-    // Actually, saveSession is called at the end. We assume 'current' is the one we just finished.
-    // We want to compare against *others*.
-    
+    // The saved ID is the authoritative way to remove the current run.
     const others = history.filter(s => s.id !== current.id);
 
     if (current.sessionType === 'endurance') {
@@ -150,9 +186,11 @@ export const checkPersonalBest = async (current: SessionRecord): Promise<RecordC
         const targetLen = current.sessionType === 'sprint' ? 5 : 10;
         
         // If current run wasn't a full completion, it's not a record
-        if (current.length < targetLen) return { isNewRecord: false };
+        if (!current.completed || current.length !== targetLen) return { isNewRecord: false };
 
-        const validOthers = others.filter(s => s.length === targetLen);
+        const validOthers = others.filter(s =>
+            s.length === targetLen && (s.completed ?? s.length === targetLen)
+        );
         
         if (validOthers.length === 0) return { isNewRecord: true };
 

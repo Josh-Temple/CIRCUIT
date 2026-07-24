@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { ProblemResult, SessionConfig } from '../types';
+import { CompletedSession, SessionConfig } from '../types';
 import { Keypad } from './Keypad';
 import { useGameLogic } from '../hooks/useGameLogic';
 
 interface PracticeScreenProps {
   config: SessionConfig;
-  onComplete: (results: ProblemResult[]) => void;
+  onComplete: (completed: CompletedSession) => void;
   onExit: () => void;
 }
 
@@ -21,7 +21,7 @@ export const PracticeScreen: React.FC<PracticeScreenProps> = ({ config, onComple
     handleBackspace,
     handleSkip,
     finishSessionEarly
-  } = useGameLogic({ config, onComplete });
+  } = useGameLogic({ config, onComplete, onEmptyExit: onExit });
 
   const [showConfirm, setShowConfirm] = useState(false);
 

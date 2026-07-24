@@ -70,4 +70,11 @@ export interface SessionRecord {
   sessionType: SessionType;
   correctCount: number;
   avgTimeMs: number;
+  completed: boolean;
+  targetLength: number | null;
+}
+
+export interface CompletedSession {
+  session: SessionRecord;
+  results: ProblemResult[];
 }

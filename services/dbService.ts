@@ -23,7 +23,8 @@ export const createSessionRecord = (
         correctCount: results.filter(result => result.isCorrect).length,
         avgTimeMs: totalTime / results.length,
         completed: config.problemCount === 0 || results.length >= config.problemCount,
-        targetLength: config.problemCount === 0 ? null : config.problemCount
+        targetLength: config.problemCount === 0 ? null : config.problemCount,
+        personalBestEligible: config.personalBestEligible !== false
     };
 };
 
@@ -125,6 +126,8 @@ export const saveSession = async (session: SessionRecord): Promise<SessionRecord
  */
 export interface RecordComparison {
     isNewRecord: boolean;
+    eligible: boolean;
+    hasPreviousRecord: boolean;
     previousBestTimeMs?: number; // For Sprint/Standard
     previousBestCount?: number; // For Endurance
     previousBestAvgPace?: number; // For Endurance
@@ -134,6 +137,9 @@ export interface RecordComparison {
  * Checks if the current session is a new record.
  */
 export const checkPersonalBest = async (current: SessionRecord): Promise<RecordComparison> => {
+    if (current.personalBestEligible !== true || !current.completed) {
+        return { isNewRecord: false, eligible: false, hasPreviousRecord: false };
+    }
     if (current.id === undefined) {
         throw new Error('Personal-best checks require a saved session ID');
     }
@@ -144,7 +150,9 @@ export const checkPersonalBest = async (current: SessionRecord): Promise<RecordC
         .toArray();
 
     // The saved ID is the authoritative way to remove the current run.
-    const others = history.filter(s => s.id !== current.id);
+    const others = history.filter(s =>
+        s.id !== current.id && s.personalBestEligible !== false
+    );
 
     if (current.sessionType === 'endurance') {
         // Endurance Record Logic:
@@ -165,13 +173,17 @@ export const checkPersonalBest = async (current: SessionRecord): Promise<RecordC
             }
         });
 
-        if (others.length === 0) return { isNewRecord: true };
+        if (others.length === 0) {
+            return { isNewRecord: true, eligible: true, hasPreviousRecord: false };
+        }
 
         const isDistanceRecord = current.length > bestDistance;
         const isPaceRecord = current.length === bestDistance && current.avgTimeMs < bestPaceForDistance;
 
         return {
             isNewRecord: isDistanceRecord || isPaceRecord,
+            eligible: true,
+            hasPreviousRecord: true,
             previousBestCount: bestDistance,
             previousBestAvgPace: bestPaceForDistance === Infinity ? undefined : bestPaceForDistance
         };
@@ -186,13 +198,17 @@ export const checkPersonalBest = async (current: SessionRecord): Promise<RecordC
         const targetLen = current.sessionType === 'sprint' ? 5 : 10;
         
         // If current run wasn't a full completion, it's not a record
-        if (!current.completed || current.length !== targetLen) return { isNewRecord: false };
+        if (current.length !== targetLen) {
+            return { isNewRecord: false, eligible: false, hasPreviousRecord: false };
+        }
 
         const validOthers = others.filter(s =>
             s.length === targetLen && (s.completed ?? s.length === targetLen)
         );
         
-        if (validOthers.length === 0) return { isNewRecord: true };
+        if (validOthers.length === 0) {
+            return { isNewRecord: true, eligible: true, hasPreviousRecord: false };
+        }
 
         // Find fastest previous total time
         let bestTotalTime = Infinity;
@@ -205,6 +221,8 @@ export const checkPersonalBest = async (current: SessionRecord): Promise<RecordC
 
         return {
             isNewRecord: currentTotalTime < bestTotalTime,
+            eligible: true,
+            hasPreviousRecord: true,
             previousBestTimeMs: bestTotalTime
         };
     }

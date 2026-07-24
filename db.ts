@@ -45,4 +45,15 @@ dbInstance.version(3).stores({
   });
 });
 
+// Version 4: Make personal-best eligibility explicit. Existing sessions remain
+// eligible because older records do not reliably identify immediate reviews.
+dbInstance.version(4).stores({
+  problems: 'key, stats.seen, stats.wrong, updatedAt',
+  sessions: '++id, startedAt, mode, sessionType'
+}).upgrade(async tx => {
+  await tx.table<SessionRecord>('sessions').toCollection().modify(session => {
+    session.personalBestEligible = true;
+  });
+});
+
 export const db = dbInstance;

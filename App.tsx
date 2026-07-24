@@ -39,7 +39,8 @@ const App: React.FC = () => {
     setSessionConfig({
       problemCount: ids.length,
       mode: 'review', // Technically immediate review
-      forcedProblemIds: ids
+      forcedProblemIds: ids,
+      personalBestEligible: false
     });
     setCurrentScreen(AppScreen.PRACTICE);
   };

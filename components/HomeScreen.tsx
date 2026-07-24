@@ -129,7 +129,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onStart, onNavigate }) =
 
         {/* Start Button */}
         <button
-            onClick={() => onStart({ problemCount, mode: selectedMode })}
+            onClick={() => onStart({ problemCount, mode: selectedMode, personalBestEligible: true })}
             className="w-full bg-terracotta hover:bg-terracotta/90 text-background-light h-16 rounded-2xl shadow-lg shadow-terracotta/20 flex items-center justify-center gap-3 transition-transform active:scale-[0.98]"
         >
             <span className="material-symbols-outlined text-3xl">sports_score</span>

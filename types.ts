@@ -33,6 +33,7 @@ export interface SessionConfig {
   problemCount: number;
   mode: SessionMode;
   forcedProblemIds?: string[]; // For reviewing specific missed items
+  personalBestEligible?: boolean;
 }
 
 // Database Types
@@ -72,6 +73,7 @@ export interface SessionRecord {
   avgTimeMs: number;
   completed: boolean;
   targetLength: number | null;
+  personalBestEligible: boolean;
 }
 
 export interface CompletedSession {

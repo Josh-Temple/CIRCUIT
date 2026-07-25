@@ -52,3 +52,30 @@
 - `npm ci`: also blocked locally by that registry proxy. Re-run the complete
   validation sequence in an environment with npm registry access; GitHub Actions
   is configured to do so automatically.
+
+## Lockfile and CI normalization (2026-07-25)
+- The previous `package-lock.json` was incomplete because it was produced with
+  `npm shrinkwrap` from a partial pre-existing `node_modules` tree after registry
+  access failed. In particular, the root declared Vitest while the lockfile did
+  not contain `node_modules/vitest` or its transitive dependency graph.
+- The dependency tree was resolved again with npm 11.4.2 under Node.js v24.15.0,
+  after removing `node_modules`, verifying the npm cache, and attempting a fresh
+  install. npm generated the lockfile entries; the lockfile was not edited by
+  hand. The resulting lockfile is lockfile version 3 and includes Vitest 3.2.7,
+  its transitive dependencies, and the existing Vite, TypeScript, React, Dexie,
+  and Recharts dependencies with registry resolution and integrity metadata.
+- Clean verification command: `rm -rf node_modules && npm ci && npm run
+  typecheck && npm run test && npm run build`.
+- Environment result: `npm cache verify` succeeded. Direct registry requests and
+  the clean `npm install` were blocked by the workspace proxy with HTTP 403.
+  A subsequent clean `npm ci` likewise could not finish downloading an uncached
+  `yallist-3.1.1.tgz`, so type checking, tests, and the build could not run in
+  this workspace. This is an environment/network limitation rather than an
+  application failure.
+- GitHub Actions `CI / verify` must provide the authoritative clean-install,
+  type-check, test-count, and production-build results for this change. Its run
+  URL and conclusion were not available before the pull request was created.
+- Remaining warnings: npm 11 reports that the environment-provided
+  `npm_config_http_proxy` setting will be unsupported in the next npm major; the
+  interrupted online install also emitted a transient `MaxListenersExceededWarning`
+  while its proxy requests were retrying.

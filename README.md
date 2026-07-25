@@ -28,6 +28,19 @@ View your app in AI Studio: https://ai.studio/apps/drive/1_oNg3uQmr9Pq_XzfOHf6Kd
 Pull requests and pushes to `main` run the same install, type-check, test, and
 build sequence in GitHub Actions using Node.js 22.
 
+## Code organization
+
+- `components/` contains the screens and shared navigation/input components.
+- `hooks/useGameLogic.ts` coordinates an active practice session.
+- `services/dbService.ts` owns session persistence, session classification, and
+  personal-best comparison rules.
+- `utils/math.ts` generates and selects multiplication problems.
+- `db.ts` defines the versioned Dexie/IndexedDB schema.
+
+Named race lengths and their record-comparison rules are centralized in the
+database service so session classification and personal-best checks cannot
+drift apart.
+
 ## PWA support
 
 This app now ships as a Progressive Web App (PWA).

@@ -1,5 +1,16 @@
 # Handoff Notes
 
+## Session/service refactor (2026-07-25)
+- Named race lengths are now centralized in `services/dbService.ts`; record
+  creation and PB comparison share the same source of truth for Sprint (5) and
+  Standard (10). A zero-count Endurance run remains unbounded, while custom
+  finite sessions retain their configured target.
+- Personal-best comparison is split into focused fixed-length and endurance
+  helpers. Behavior is unchanged: Endurance ranks distance before pace, while
+  fixed-length sessions rank total time and reject incomplete attempts.
+- The README now documents the main source directories and service ownership.
+- Validate with `npm run typecheck`, `npm run test`, and `npm run build`.
+
 ## Session Summary
 - Session completion now carries the saved Dexie record (including its generated ID) to the results screen.
 - Session type and completion metadata are derived from the starting configuration, including early exits and endurance sessions.

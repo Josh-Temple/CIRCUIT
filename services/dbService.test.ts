@@ -132,6 +132,12 @@ describe('session completion', () => {
     expect(createSessionRecord(config(10), Array(4).fill(result()), 1, 2)?.completed).toBe(false);
   });
 
+  it('retains the configured target for a custom finite session', () => {
+    expect(createSessionRecord(config(7), Array(3).fill(result()), 1, 2)).toMatchObject({
+      sessionType: 'endurance', completed: false, targetLength: 7
+    });
+  });
+
   it('does not save or produce a result-screen payload for zero answers', async () => {
     expect(await saveSessionResults(config(10), [], 1, 2)).toBeNull();
     expect(add).not.toHaveBeenCalled();

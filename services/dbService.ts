@@ -1,6 +1,20 @@
 import { db } from '../db';
 import { ProblemRecord, ProblemResult, SessionConfig, SessionRecord, SessionType } from '../types';
 
+const SESSION_LENGTHS: Partial<Record<SessionType, number>> = {
+    sprint: 5,
+    standard: 10
+};
+
+const getSessionType = (problemCount: number): SessionType => {
+    if (problemCount === SESSION_LENGTHS.sprint) return 'sprint';
+    if (problemCount === SESSION_LENGTHS.standard) return 'standard';
+    return 'endurance';
+};
+
+const getTargetLength = (sessionType: SessionType): number | null =>
+    SESSION_LENGTHS[sessionType] ?? null;
+
 export const createSessionRecord = (
     config: SessionConfig,
     results: ProblemResult[],
@@ -9,9 +23,8 @@ export const createSessionRecord = (
 ): SessionRecord | null => {
     if (results.length === 0) return null;
 
-    const sessionType: SessionType = config.problemCount === 5
-        ? 'sprint'
-        : config.problemCount === 10 ? 'standard' : 'endurance';
+    const sessionType = getSessionType(config.problemCount);
+    const targetLength = config.problemCount === 0 ? null : config.problemCount;
     const totalTime = results.reduce((sum, result) => sum + result.timeTakenMs, 0);
 
     return {
@@ -22,8 +35,8 @@ export const createSessionRecord = (
         sessionType,
         correctCount: results.filter(result => result.isCorrect).length,
         avgTimeMs: totalTime / results.length,
-        completed: config.problemCount === 0 || results.length >= config.problemCount,
-        targetLength: config.problemCount === 0 ? null : config.problemCount,
+        completed: targetLength === null || results.length >= targetLength,
+        targetLength,
         personalBestEligible: config.personalBestEligible !== false
     };
 };
@@ -133,12 +146,71 @@ export interface RecordComparison {
     previousBestAvgPace?: number; // For Endurance
 }
 
+const ineligibleComparison = (): RecordComparison => ({
+    isNewRecord: false,
+    eligible: false,
+    hasPreviousRecord: false
+});
+
+const compareEnduranceRecord = (
+    current: SessionRecord,
+    previous: SessionRecord[]
+): RecordComparison => {
+    if (previous.length === 0) {
+        return { isNewRecord: true, eligible: true, hasPreviousRecord: false };
+    }
+
+    const best = previous.reduce((leader, session) => {
+        if (session.length > leader.length) return session;
+        if (session.length === leader.length && session.avgTimeMs < leader.avgTimeMs) return session;
+        return leader;
+    });
+
+    const isNewRecord = current.length > best.length ||
+        (current.length === best.length && current.avgTimeMs < best.avgTimeMs);
+
+    return {
+        isNewRecord,
+        eligible: true,
+        hasPreviousRecord: true,
+        previousBestCount: best.length,
+        previousBestAvgPace: best.avgTimeMs
+    };
+};
+
+const compareFixedLengthRecord = (
+    current: SessionRecord,
+    previous: SessionRecord[]
+): RecordComparison => {
+    const targetLength = getTargetLength(current.sessionType);
+    if (targetLength === null || current.length !== targetLength) return ineligibleComparison();
+
+    const previousTimes = previous
+        .filter(session =>
+            session.length === targetLength &&
+            (session.completed ?? session.length === targetLength)
+        )
+        .map(session => session.avgTimeMs * session.length);
+
+    if (previousTimes.length === 0) {
+        return { isNewRecord: true, eligible: true, hasPreviousRecord: false };
+    }
+
+    const previousBestTimeMs = Math.min(...previousTimes);
+    return {
+        isNewRecord: current.avgTimeMs * current.length < previousBestTimeMs,
+        eligible: true,
+        hasPreviousRecord: true,
+        previousBestTimeMs
+    };
+};
+
 /**
  * Checks if the current session is a new record.
  */
 export const checkPersonalBest = async (current: SessionRecord): Promise<RecordComparison> => {
     if (current.personalBestEligible !== true || !current.completed) {
-        return { isNewRecord: false, eligible: false, hasPreviousRecord: false };
+        return ineligibleComparison();
     }
     if (current.id === undefined) {
         throw new Error('Personal-best checks require a saved session ID');
@@ -154,76 +226,7 @@ export const checkPersonalBest = async (current: SessionRecord): Promise<RecordC
         s.id !== current.id && s.personalBestEligible !== false
     );
 
-    if (current.sessionType === 'endurance') {
-        // Endurance Record Logic:
-        // 1. Most Distance (length)
-        // 2. If Distance equal, Best Pace (avgTimeMs lowest)
-        
-        let bestDistance = 0;
-        let bestPaceForDistance = Infinity;
-
-        others.forEach(s => {
-            if (s.length > bestDistance) {
-                bestDistance = s.length;
-                bestPaceForDistance = s.avgTimeMs;
-            } else if (s.length === bestDistance) {
-                if (s.avgTimeMs < bestPaceForDistance) {
-                    bestPaceForDistance = s.avgTimeMs;
-                }
-            }
-        });
-
-        if (others.length === 0) {
-            return { isNewRecord: true, eligible: true, hasPreviousRecord: false };
-        }
-
-        const isDistanceRecord = current.length > bestDistance;
-        const isPaceRecord = current.length === bestDistance && current.avgTimeMs < bestPaceForDistance;
-
-        return {
-            isNewRecord: isDistanceRecord || isPaceRecord,
-            eligible: true,
-            hasPreviousRecord: true,
-            previousBestCount: bestDistance,
-            previousBestAvgPace: bestPaceForDistance === Infinity ? undefined : bestPaceForDistance
-        };
-
-    } else {
-        // Sprint (5) or Standard (10) Record Logic:
-        // Best "Lap Time". Lap Time = avgTimeMs * length (or just total time if we stored it, but we can derive).
-        // Note: Use avgTimeMs * length to be consistent.
-        // Also, we only count completed runs. A run is completed if length matches the type's target.
-        // Sprint = 5, Standard = 10.
-        
-        const targetLen = current.sessionType === 'sprint' ? 5 : 10;
-        
-        // If current run wasn't a full completion, it's not a record
-        if (current.length !== targetLen) {
-            return { isNewRecord: false, eligible: false, hasPreviousRecord: false };
-        }
-
-        const validOthers = others.filter(s =>
-            s.length === targetLen && (s.completed ?? s.length === targetLen)
-        );
-        
-        if (validOthers.length === 0) {
-            return { isNewRecord: true, eligible: true, hasPreviousRecord: false };
-        }
-
-        // Find fastest previous total time
-        let bestTotalTime = Infinity;
-        validOthers.forEach(s => {
-            const total = s.avgTimeMs * s.length;
-            if (total < bestTotalTime) bestTotalTime = total;
-        });
-
-        const currentTotalTime = current.avgTimeMs * current.length;
-
-        return {
-            isNewRecord: currentTotalTime < bestTotalTime,
-            eligible: true,
-            hasPreviousRecord: true,
-            previousBestTimeMs: bestTotalTime
-        };
-    }
+    return current.sessionType === 'endurance'
+        ? compareEnduranceRecord(current, others)
+        : compareFixedLengthRecord(current, others);
 };

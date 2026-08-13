@@ -59,6 +59,7 @@ To verify locally:
    - Application → Service Workers shows `/sw.js` as active.
 
 ## Deploy to Vercel
+- Production: https://circuit-gold.vercel.app/
 
 This app can be deployed to Vercel without any UI/design changes.
 

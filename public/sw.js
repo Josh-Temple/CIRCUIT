@@ -1,8 +1,9 @@
-const CACHE_NAME = 'circuit-app-shell-v1';
+const CACHE_NAME = 'circuit-app-shell-v2';
+const scopeUrl = (path = './') => new URL(path, self.registration.scope).toString();
 const APP_SHELL_ASSETS = [
-  '/',
-  '/manifest.webmanifest',
-  '/icons/app-icon.svg',
+  scopeUrl('./'),
+  scopeUrl('manifest.webmanifest'),
+  scopeUrl('icons/app-icon.svg'),
 ];
 
 self.addEventListener('install', (event) => {
@@ -37,14 +38,15 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (request.mode === 'navigate') {
+    const indexKey = scopeUrl('./');
     event.respondWith(
       fetch(request)
         .then((response) => {
           const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('/', copy));
+          caches.open(CACHE_NAME).then((cache) => cache.put(indexKey, copy));
           return response;
         })
-        .catch(() => caches.match('/').then((response) => response ?? Response.error()))
+        .catch(() => caches.match(indexKey).then((response) => response ?? Response.error()))
     );
     return;
   }

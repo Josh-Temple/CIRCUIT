@@ -18,7 +18,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((cacheNames) =>
       Promise.all(
         cacheNames.map((cacheName) => {
-          if (cacheName !== CACHE_NAME) {
+          if (cacheName.startsWith('circuit-app-shell-') && cacheName !== CACHE_NAME) {
             return caches.delete(cacheName);
           }
           return undefined;
@@ -46,13 +46,13 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(indexKey, copy));
           return response;
         })
-        .catch(() => caches.match(indexKey).then((response) => response ?? Response.error()))
+        .catch(() => caches.open(CACHE_NAME).then((cache) => cache.match(indexKey)).then((response) => response ?? Response.error()))
     );
     return;
   }
 
   event.respondWith(
-    caches.match(request).then((cachedResponse) => {
+    caches.open(CACHE_NAME).then((cache) => cache.match(request)).then((cachedResponse) => {
       if (cachedResponse) {
         return cachedResponse;
       }
